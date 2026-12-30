@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SHARKY • Риф</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:510px;background:#060e1e;color:#eff8ff;font:15px system-ui;padding:20px 16px 40px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header strong{letter-spacing:2px;font:italic 950 25px Arial}small,p{color:#a1b7ce;font-size:13px}b{color:#62f5d9}article{background:linear-gradient(90deg,#103762 18%,transparent 73%),url(sharky.png) right center/auto 100% no-repeat,#103762;border-radius:25px;margin:18px 0;padding:20px;box-shadow:inset 0 0 0 1px #ffffff18}h1{font-size:38px;line-height:1;margin:10px 0}h2{font-size:20px;margin-top:24px}button{background:#62f5d9;color:#052438;padding:14px;border:0;border-radius:15px;font:bold 15px system-ui;cursor:pointer;touch-action:manipulation;width:100%}nav{background:#111f35;padding:5px;border-radius:16px;margin-bottom:18px;gap:0}nav button{padding:10px 2px;background:none;color:#b1c6de;font-size:13px}nav button.active{background:#264361;color:white}#arena{background:radial-gradient(#294567 1px,transparent 1px) 0 0/18px 18px,#0d203b;height:clamp(170px,30vh,300px);border-radius:20px;position:relative;margin:14px 0;display:grid;place-items:center;color:#abc1dd}#dot{position:absolute;width:52px;height:52px;border-radius:50%;border:7px double #092743;box-shadow:0 0 24px #54f4e377}figure,.task{background:#11223b;border-radius:18px;padding:15px;margin:0 0 10px}figure{padding:13px 3px;text-align:center;flex:1;font-size:13px;background:linear-gradient(155deg,#155574,#101b36)}figure i{display:block;font:36px system-ui;margin-bottom:6px}figure.lock{filter:grayscale(1);opacity:.61}figure small{display:block;font-size:11px;margin:5px 0}progress{width:100%;accent-color:#62f5d9;height:8px}button:disabled{opacity:.55;cursor:default}.task p{margin:8px 0}footer{margin-top:24px;font-size:12px;color:#90a9c5} [hidden]{display:none!important}
+</style>
+<header><strong>SHARKY</strong><b id="count"></b></header>
+<article><small>ЛИЧНЫЙ РЕКОРД</small><h1 id="best"></h1>за 15 секунд</article>
+<nav><button class="active">Тренировка</button><button>Задания</button><button>Инвентарь</button></nav>
+<section><div class="row"><strong id="score">Попадания · 0</strong><b id="timer">15 с</b></div>
+<div id="arena"><span id="hint" aria-live="polite">Нажимай на бирюзовые мишени</span><button hidden id="dot" aria-label="Мишень"></button></div>
+<button id="start">Начать тренировку</button><p id="next"></p></section>
+<section hidden id="tasks"></section><section hidden id="bag"></section>
+<footer id="note">Прогресс сохраняется в этом браузере на устройстве.</footer>
+<script>
+const el=id=>document.getElementById(id),tabs=[...document.querySelectorAll('nav button')],pages=[...document.querySelectorAll('section')]
+const day=()=>new Date().toDateString()
+let state={},points=0,end=0,interval,playing=false
+try{state=JSON.parse(localStorage.sharkyV2||'{}');state.best ||= Number(localStorage.sharkyBest)||0}catch{}
+state.best ||= 0
+state.stars ||= 0
+function daily(){
+ if(state.date!==day())Object.assign(state,{date:day(),rounds:0,hits:0,top:0,claimed:[]})
+}
+function save(){
+ try{localStorage.sharkyV2=JSON.stringify(state)}catch{el('note').textContent='Хранилище недоступно. Прогресс останется только до закрытия страницы.'}
+}
+const jobs=[['Сыграй раунд','rounds',1],['Попади 15 раз за день','hits',15],['Набери 10 за раунд','top',10]]
+function claim(i){
+ daily()
+ if(!jobs[i]||state.claimed.includes(i)||state[jobs[i][1]]<jobs[i][2])return draw()
+ state.claimed.push(i);state.stars++;save();draw()
+}
+function draw(){
+ daily()
+ el('best').textContent=state.best
+ let owned=0
+ el('bag').innerHTML=[['Прибой',state.best,[5,12,20],['🌊 Волна','🦈 Акула','🔱 Тритон']],['Глубины',state.stars,[1,3,6],['🐚 Ракушка','🪸 Коралл','🐙 Кракен']]].map(([title,value,goals,items],j)=>
+ '<h2>'+title+'</h2><p>'+(j?'Звёзды за задания':'Попадания за один раунд')+'</p><div class="row">'+items.map((name,i)=>{
+ const ok=value>=goals[i];if(ok)owned++
+ return '<figure class="'+(ok?'':'lock')+'"><i>'+name.split(' ')[0]+'</i>'+name.split(' ')[1]+'<small>'+(ok?'✓ Получен':value+' / '+goals[i])+'</small></figure>'
+ }).join('')+'</div>').join('')
+ el('count').textContent='★ '+state.stars+'   ·   '+owned+'/6 значков'
+ el('next').textContent=owned===6?'Обе коллекции собраны!':'Зарабатывай значки за рекорды и звёзды за задания.'
+ el('tasks').innerHTML='<h2>Сегодня</h2><p>Забери звёзды до полуночи по местному времени.</p>'+jobs.map(([name,k,n],i)=>{
+ const got=state.claimed.includes(i),v=Math.min(n,state[k])
+ return '<div class="task"><div class="row"><strong>'+name+'</strong><b>'+v+'/'+n+'</b></div><p><progress value="'+v+'" max="'+n+'"></progress></p><button onclick="claim('+i+')" '+(got||v<n?'disabled':'')+'>'+(got?'✓ Получено':v<n?'Награда · 1 ★':'Забрать 1 ★')+'</button></div>'
+ }).join('')
+ tabs[1].textContent='Задания'+(jobs.some(([,k,n],i)=>state[k]>=n&&!state.claimed.includes(i))?' •':'')
+}
+tabs.forEach((tab,i)=>tab.onclick=()=>{if(playing)return;pages.forEach((p,j)=>{p.hidden=i!==j;tabs[j].classList.toggle('active',i===j)});draw()})
+function move(){
+ for(const [side,size] of [['left','clientWidth'],['top','clientHeight']])el('dot').style[side]=Math.random()*(el('arena')[size]-52)+'px'
+}
+function tick(){
+ if(!playing)return
+ const left=Math.max(0,Math.ceil((end-performance.now())/1000))
+ el('timer').textContent=left+' с'
+ if(left)return
+ playing=false;clearInterval(interval);tabs.forEach(t=>t.disabled=false)
+ el('dot').hidden=true
+ el('hint').textContent=(points>state.best?'Новый рекорд! ':'Результат · ')+points
+ daily();state.rounds++;state.hits+=points;state.top=Math.max(points,state.top);state.best=Math.max(points,state.best)
+ save();draw();el('start').hidden=false;el('start').textContent='Ещё раунд'
+}
+el('start').onclick=()=>{
+ if(playing)return
+ playing=true;tabs.forEach(t=>t.disabled=true);points=0
+ el('score').textContent='Попадания · 0';el('hint').textContent=''
+ el('start').hidden=true;el('dot').hidden=false
+ end=performance.now()+15000;move();tick();interval=setInterval(tick,100)
+}
+el('dot').onclick=()=>{
+ if(!playing||performance.now()>=end)return tick()
+ el('score').textContent='Попадания · '+(++points);move()
+}
+setInterval(()=>{if(state.date!==day())draw()},1000)
+draw()
+</script></html>
